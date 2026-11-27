@@ -1,0 +1,10 @@
+[
+  "three",
+  "three/webgpu",
+  "three/tsl",
+  "three/addons/loaders/GLTFLoader.js",
+  "three/addons/controls/TransformControls.js",
+  "@portalverse/core/rooms/kit",
+  "@portalverse/core/engine/falling",
+  "@portalverse/core/portal/roomLayout"
+]
