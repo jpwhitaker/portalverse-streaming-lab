@@ -1,0 +1,3 @@
+# Vite and tsx need the esbuild platform binary.
+allowBuilds:
+  esbuild: true

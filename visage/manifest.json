@@ -1,0 +1,20 @@
+{
+  "id": "jp-visages-synthesis",
+  "name": "Avenue of Visages",
+  "owner": "jpwhitaker",
+  "author": "JP (jpwhitaker)",
+  "description": "A forgotten avenue of colossal weathered faces, black moon-mirroring eyes, broken monuments and dark crimson pools, stretching endlessly into the night.",
+  "accentColor": "#d11824",
+  "kind": "local",
+  "allowFlight": true,
+  "spawns": {
+    "default": {
+      "position": [
+        0,
+        0,
+        35.75
+      ],
+      "yaw": 0
+    }
+  }
+}
