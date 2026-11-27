@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "defaultWorldId": "stream-lobby",
+  "worlds": [
+    {
+      "id": "stream-lobby",
+      "name": "Streaming Lab",
+      "owner": "jpwhitaker",
+      "author": "JP",
+      "description": "Independent room hosting experiment",
+      "accentColor": "#6acbdd",
+      "kind": "local",
+      "spawns": {
+        "default": {
+          "position": [
+            0,
+            0,
+            35.75
+          ],
+          "yaw": 0
+        }
+      }
+    },
+    {
+      "id": "jp-visages-synthesis",
+      "name": "Avenue of Visages",
+      "owner": "jpwhitaker",
+      "author": "JP (jpwhitaker)",
+      "description": "A forgotten avenue of colossal weathered faces, black moon-mirroring eyes, broken monuments and dark crimson pools, stretching endlessly into the night.",
+      "accentColor": "#d11824",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [
+            0,
+            0,
+            35.75
+          ],
+          "yaw": 0
+        }
+      }
+    },
+    {
+      "id": "jp-abyss",
+      "name": "Abyss Stepping Stones",
+      "owner": "jpwhitaker",
+      "author": "JP (jpwhitaker)",
+      "description": "A crooked path of ancient floating stones high above a chasm of drifting fog, glowing from beneath and trailing smoke, with needle spires rising out of the murk.",
+      "accentColor": "#3ff2c8",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [
+            0,
+            0,
+            35.75
+          ],
+          "yaw": 0
+        }
+      }
+    }
+  ]
+}

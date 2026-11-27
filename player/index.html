@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+<script type="importmap">{"imports": {"three": "/runtime/three-webgpu.js", "three/webgpu": "/runtime/three-webgpu.js", "three/tsl": "/runtime/three-tsl.js", "three/addons/loaders/GLTFLoader.js": "/runtime/gltf-loader.js", "three/addons/controls/TransformControls.js": "/runtime/transform-controls.js", "@portalverse/core/rooms/kit": "/runtime/room-kit.js", "@portalverse/core/engine/falling": "/runtime/falling.js", "@portalverse/core/portal/roomLayout": "/runtime/room-layout.js"}}</script>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#040914" />
+    <title>Portalverse — Co-op WebGPU Metaverse</title>
+    <link rel="stylesheet" href="/app/styles.css" />
+  </head>
+  <body>
+    <div id="viewport"></div>
+
+    <!-- Yuna-style Round Loading Gate (preload + click to enter) -->
+    <div id="loading-gate" class="loading-gate" aria-busy="true" aria-label="Loading Portalverse">
+      <div class="gate-panel gate-panel-top"></div>
+      <div class="gate-panel gate-panel-bottom"></div>
+      <button
+        type="button"
+        id="loading-medallion"
+        class="gate-medallion"
+        disabled
+        aria-label="Loading Portalverse"
+      >
+        <span class="gate-medallion-base"></span>
+        <span class="gate-medallion-fill"></span>
+        <svg class="gate-progress-svg" viewBox="0 0 220 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="gate-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="55%" stop-color="#818cf8" />
+              <stop offset="100%" stop-color="#f472b6" />
+            </linearGradient>
+          </defs>
+          <circle class="gate-ring-track" cx="110" cy="110" r="102" />
+          <circle class="gate-ring-arc" id="loading-ring-arc" cx="110" cy="110" r="102" />
+        </svg>
+        <span class="gate-emblem" aria-hidden="true">
+          <svg class="gate-portal-icon gate-portal-dim" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 5" />
+            <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="2.5" />
+            <circle cx="60" cy="60" r="22" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.65" />
+          </svg>
+          <svg class="gate-portal-icon gate-portal-lit" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="46" fill="none" stroke="url(#gate-ring-grad)" stroke-width="1.8" stroke-dasharray="5 5" />
+            <circle cx="60" cy="60" r="35" fill="none" stroke="url(#gate-ring-grad)" stroke-width="3" />
+            <circle cx="60" cy="60" r="22" fill="none" stroke="#e0f2fe" stroke-width="1.4" opacity="0.85" />
+          </svg>
+        </span>
+        <span class="gate-title">PORTALVERSE</span>
+        <span class="gate-enter-label">
+          <span class="gate-status-text" id="loading-status-text">0%</span>
+          <span class="gate-enter-text" aria-hidden="true">ENTER</span>
+        </span>
+        <span class="gate-phase-text" id="loading-phase-text">INITIALIZING WEBGPU</span>
+      </button>
+
+      <div class="gate-footer" id="gate-footer">
+        <div class="gate-choice-row" id="gate-choice-row">
+          <button type="button" class="gate-choice-btn gate-choice-tutorial" id="btn-gate-tutorial" disabled>
+            <span class="gate-choice-badge" id="gate-tutorial-badge">30s</span>
+            Interactive Tutorial
+          </button>
+          <button type="button" class="gate-choice-btn gate-choice-enter" id="btn-gate-enter" disabled>
+            Jump Right In
+          </button>
+        </div>
+        <div class="gate-controls-preview gate-controls-desktop">
+          <span><kbd>WASD</kbd> Move</span>
+          <span><kbd>Mouse</kbd> Look (FPS)</span>
+          <span><kbd>Shift</kbd> Sprint / Boost</span>
+          <span><kbd>Space ×2</kbd> Fly</span>
+          <span><kbd>Q</kbd> Up · <kbd>E</kbd> Down / Land</span>
+          <span><kbd>V</kbd> 1st / 3rd</span>
+          <span><kbd>C</kbd> Characters</span>
+          <span><kbd>Esc</kbd> Cursor</span>
+        </div>
+        <div class="gate-controls-preview gate-controls-mobile">
+          <span>Left Stick: Move &amp; Sprint</span>
+          <span>Drag Screen: Look</span>
+          <span>Tap Fly / Jump / Boost</span>
+          <span>Tap Char: Switch Character</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- FPS Center Reticle (visible while pointer-locked) -->
+    <div id="fps-reticle" class="fps-reticle hidden" aria-hidden="true"></div>
+
+    <!-- Warp Transition Overlay -->
+    <div id="warp-overlay" aria-hidden="true">
+      <div class="warp-ring"></div>
+      <div id="warp-label" class="warp-label">Entering World...</div>
+    </div>
+
+    <!-- Fell out of a room -->
+    <div id="fall-overlay" class="fall-overlay" role="dialog" aria-modal="true" aria-labelledby="fall-title" aria-describedby="fall-hint" aria-hidden="true">
+      <div class="fall-panel">
+        <h2 id="fall-title" class="fall-title">YOU DIED</h2>
+        <div class="fall-actions">
+          <button type="button" class="fall-respawn" id="btn-respawn" tabindex="-1">Respawn</button>
+          <p class="fall-hint" id="fall-hint">or press <kbd>Enter</kbd></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud">
+      <header class="hud-top">
+        <div class="world-badge glass">
+          <span class="world-dot" id="world-accent-dot"></span>
+          <div>
+            <div class="world-title" id="hud-world-name">Eric's Room</div>
+            <div class="world-sub" id="hud-world-author">Owner: ericrius1 · WebGPU</div>
+          </div>
+          <span class="net-pill" id="hud-net-status" data-state="connecting">Connecting</span>
+        </div>
+
+        <div class="hud-actions">
+          <button class="btn glass btn-music muted" id="btn-music" title="Enable music (N)" aria-pressed="false">
+            <span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="music-label">Muted</span>
+          </button>
+          <button class="btn glass" id="btn-share-link" title="Copy direct shareable link to this room">Share Link</button>
+          <button class="btn glass" id="btn-worlds" title="Rooms & Direct Links (M)">Rooms</button>
+          <button class="btn glass" id="btn-characters" title="Choose Playable Character (C)">Characters</button>
+          <button class="btn btn-primary glass" id="btn-link-portal" title="Spawn Portal (P)">+ Link Portal</button>
+          <button class="btn glass" id="btn-profile" title="Avatar Settings">Avatar</button>
+          <button class="btn glass" id="btn-controls" title="Controls & Tutorial (H)">Controls</button>
+          <a
+            class="btn glass btn-github"
+            href="https://github.com/ericrius1/portalverse"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="View Portalverse on GitHub & add your own room"
+            aria-label="Portalverse on GitHub"
+          >
+            <svg class="github-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Interactive Tutorial HUD Card (top-left, optional) -->
+      <section class="tutorial-card glass hidden" id="tutorial-card" aria-live="polite">
+        <div class="tutorial-header">
+          <span class="tutorial-eyebrow">Interactive Tutorial</span>
+          <div class="tutorial-header-right">
+            <span class="tutorial-step-badge" id="tutorial-step-badge">Step 1 / 5</span>
+            <button type="button" class="tutorial-link-btn" id="btn-tutorial-skip">Skip</button>
+          </div>
+        </div>
+        <div class="tutorial-progress-track">
+          <div class="tutorial-progress-fill" id="tutorial-progress-fill"></div>
+        </div>
+        <h3 class="tutorial-title" id="tutorial-title">Look Around (FPS)</h3>
+        <p class="tutorial-desc" id="tutorial-desc"></p>
+        <div class="tutorial-footer">
+          <span class="tutorial-status" id="tutorial-status">Click anywhere to lock mouse</span>
+          <button type="button" class="btn btn-sm" id="btn-tutorial-next">Next</button>
+        </div>
+      </section>
+
+      <!-- Subtle pointer-lock context banner when cursor is unlocked -->
+      <div id="pointer-lock-banner" class="pointer-lock-banner glass hidden">
+        Click scene to look around (FPS) · <kbd>Esc</kbd> cursor &amp; menus · <kbd>?</kbd> Controls
+      </div>
+
+      <aside class="presence-panel glass" id="presence-panel">
+        <div class="panel-heading">
+          <span>Explorers</span>
+          <span class="count-badge" id="player-count">1</span>
+        </div>
+        <ul class="player-list" id="player-list"></ul>
+      </aside>
+
+      <button type="button" id="portal-prompt" class="portal-prompt glass hidden">
+        <span class="prompt-key">E</span>
+        <span id="portal-prompt-text">Step through portal</span>
+      </button>
+
+      <!-- Mobile Multi-Touch Controls (iPhone / Android / Tablets) -->
+      <div id="mobile-controls" class="mobile-controls hidden" aria-label="Touch controls">
+        <div id="mobile-look-zone" class="mobile-look-zone" aria-hidden="true"></div>
+
+        <div id="mobile-stick-zone" class="mobile-stick-zone" aria-label="Move joystick">
+          <div id="mobile-stick-base" class="mobile-stick-base">
+            <div id="mobile-stick-knob" class="mobile-stick-knob"></div>
+          </div>
+        </div>
+
+        <div class="mobile-actions" aria-label="Action buttons">
+          <div class="mobile-quick-row">
+            <button type="button" class="mobile-pill-btn" id="btn-mobile-view" aria-pressed="false">3rd View</button>
+            <button type="button" class="mobile-pill-btn" id="btn-mobile-char">Char</button>
+          </div>
+          <div class="mobile-thumb-arc">
+            <button type="button" class="mobile-action-btn mobile-btn-boost" id="btn-mobile-boost">Sprint</button>
+            <button type="button" class="mobile-action-btn mobile-btn-fly" id="btn-mobile-fly">Fly</button>
+            <button type="button" class="mobile-action-btn mobile-btn-jump" id="btn-mobile-jump">Jump</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast-stack" class="toast-stack"></div>
+
+      <footer class="hud-bottom">
+        <div class="controls-bar glass">
+          <span><kbd>WASD</kbd> Move</span>
+          <span><kbd>Mouse</kbd> <span id="mouse-lock-label">Click to Lock</span></span>
+          <span><kbd>Shift</kbd> Sprint / Boost</span>
+          <span><kbd>Space ×2</kbd> <span id="flight-status-label">Fly</span></span>
+          <span><kbd>Q</kbd>/<kbd>E</kbd> Rise / Land</span>
+          <span><kbd>V</kbd> <span id="camera-view-label">View: FPS</span></span>
+          <span><kbd>C</kbd> Characters</span>
+          <span><kbd>G</kbd> <span id="physics-mode-label">Physics: Classic</span></span>
+          <span><kbd>P</kbd> Link</span>
+          <span><kbd>M</kbd> Rooms</span>
+          <span><kbd>N</kbd> Music</span>
+          <span><kbd>?</kbd> Help</span>
+          <label class="debug-toggle" title="Debug: show each portal's warp zone">
+            <input type="checkbox" id="debug-warp-zones" /> Warp zones
+          </label>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Link Portal Modal -->
+    <div id="modal-portal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal glass">
+        <div class="modal-header">
+          <h2>Link a New Portal</h2>
+          <button class="icon-btn" data-close-modal>&times;</button>
+        </div>
+        <p class="modal-desc">
+          Spawn a live portal right in front of you—pointing to a world in this repo or any remote federated Portalverse URL.
+        </p>
+        <form id="form-portal" class="modal-form">
+          <label>
+            Portal Label
+            <input type="text" id="portal-label" placeholder="e.g. Cloud Observatory" maxlength="40" required />
+          </label>
+          <label>
+            Destination Type
+            <select id="portal-mode">
+              <option value="local">Local World (in this repo)</option>
+              <option value="remote">Remote Federated URL (external world)</option>
+            </select>
+          </label>
+          <div id="portal-local-fields">
+            <label>
+              Target World
+              <select id="portal-target-world"></select>
+            </label>
+            <label>
+              Spawn Point ID
+              <input type="text" id="portal-target-spawn" value="default" placeholder="default" />
+            </label>
+          </div>
+          <div id="portal-remote-fields" class="hidden">
+            <label>
+              Remote World URL (http/https)
+              <input type="url" id="portal-remote-url" placeholder="https://friends-world.example.com" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>
+              Primary Color
+              <input type="color" id="portal-color-a" value="#38bdf8" />
+            </label>
+            <label>
+              Secondary Color
+              <input type="color" id="portal-color-b" value="#c084fc" />
+            </label>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary">Spawn Portal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Rooms & Direct Share Links Modal -->
+    <div id="modal-worlds" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal glass">
+        <div class="modal-header">
+          <h2>Rooms &amp; Shareable Links</h2>
+          <button class="icon-btn" data-close-modal>&times;</button>
+        </div>
+        <p class="modal-desc">
+          Jump straight into any room in the promenade loop or copy a direct shareable link.
+        </p>
+        <div id="world-directory-list" class="world-cards"></div>
+        <div class="modal-footer modal-footer-between">
+          <span class="modal-hint">Open source — clone &amp; build your own room</span>
+          <a
+            class="btn btn-sm btn-github"
+            href="https://github.com/ericrius1/portalverse"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg class="github-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Character Select Modal -->
+    <div id="modal-characters" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="character-modal-title">
+      <div class="modal modal-characters glass">
+        <div class="modal-header">
+          <div>
+            <h2 id="character-modal-title">Choose Your Character</h2>
+            <p class="character-modal-sub" id="character-roster-count">2 playable · more coming soon</p>
+          </div>
+          <button class="icon-btn" data-close-modal aria-label="Close character select">&times;</button>
+        </div>
+
+        <div class="character-select-layout">
+          <div class="character-stage-col">
+            <div class="character-stage-frame">
+              <canvas id="character-preview-canvas" aria-label="Interactive 3D character preview"></canvas>
+              <span class="character-stage-hint">Drag to rotate 360°</span>
+            </div>
+            <div class="character-pose-bar" role="group" aria-label="Preview animation">
+              <button type="button" class="character-pose-btn active" data-preview-pose="idle" aria-pressed="true">Idle</button>
+              <button type="button" class="character-pose-btn" data-preview-pose="walk" aria-pressed="false">Walk</button>
+              <button type="button" class="character-pose-btn" data-preview-pose="fly" aria-pressed="false">Fly</button>
+              <button type="button" class="character-pose-btn" data-preview-pose="boost" aria-pressed="false">Boost</button>
+            </div>
+          </div>
+
+          <div class="character-info-col">
+            <div id="character-roster" class="character-roster" role="listbox" aria-label="Playable characters"></div>
+
+            <div class="character-detail-box">
+              <div class="character-detail-header">
+                <h3 id="character-detail-name">Barnaby Buzz</h3>
+                <span class="character-detail-title" id="character-detail-title">Executive Bumblebee</span>
+              </div>
+              <p class="character-detail-desc" id="character-detail-desc"></p>
+              <div class="character-traits" id="character-detail-traits"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer modal-footer-between">
+          <label class="character-view-toggle">
+            <input type="checkbox" id="character-third-person-toggle" checked />
+            <span>Switch to 3rd-person view (<kbd>V</kbd> anytime)</span>
+          </label>
+          <div class="character-footer-actions">
+            <button type="button" class="btn" data-close-modal>Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-equip-character">Play as Barnaby Buzz</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Avatar Profile Modal -->
+    <div id="modal-profile" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal glass">
+        <div class="modal-header">
+          <h2>Explorer Identity</h2>
+          <button class="icon-btn" data-close-modal>&times;</button>
+        </div>
+        <form id="form-profile" class="modal-form">
+          <label>
+            Display Name
+            <input type="text" id="profile-name" maxlength="24" required />
+          </label>
+          <label>
+            Avatar Aura Color
+            <input type="color" id="profile-color" value="#38bdf8" />
+          </label>
+          <div class="modal-footer">
+            <button type="button" class="btn" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Controls & How to Play Modal -->
+    <div id="modal-controls" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal modal-wide glass">
+        <div class="modal-header">
+          <h2>Controls &amp; How to Play</h2>
+          <button class="icon-btn" data-close-modal>&times;</button>
+        </div>
+        <p class="modal-desc">
+          Portalverse uses first-person (FPS) mouse-look by default. Click the 3D view to lock your cursor, and press <kbd>Esc</kbd> anytime to free your cursor for buttons or menus.
+        </p>
+        <div class="controls-guide-grid">
+          <div class="controls-guide-group">
+            <h4>Movement &amp; Flight</h4>
+            <ul class="controls-guide-list">
+              <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows</span><span>Walk or steer in flight</span></li>
+              <li><span><kbd>Mouse</kbd></span><span>Look around (Pointer Lock)</span></li>
+              <li><span><kbd>Space</kbd></span><span>Jump (hold for higher jump)</span></li>
+              <li><span><kbd>Space ×2</kbd></span><span>Jump again in mid-air to fly</span></li>
+              <li><span><kbd>Q</kbd> (or <kbd>Space</kbd>)</span><span>Rise up while flying</span></li>
+              <li><span>Hold <kbd>E</kbd></span><span>Descend &amp; land on the ground</span></li>
+              <li><span><kbd>Shift</kbd></span><span>Sprint on foot / Boost in flight</span></li>
+              <li><span><kbd>V</kbd></span><span>Switch 1st-person / 3rd-person</span></li>
+              <li><span><kbd>G</kbd></span><span>Toggle Classic / Platformer physics</span></li>
+              <li><span><kbd>Esc</kbd></span><span>Unlock cursor / close menus</span></li>
+            </ul>
+          </div>
+          <div class="controls-guide-group">
+            <h4>Portals &amp; Co-op</h4>
+            <ul class="controls-guide-list">
+              <li><span>Walk through or <kbd>E</kbd></span><span>Enter any glowing portal</span></li>
+              <li><span><kbd>C</kbd></span><span>Choose playable character</span></li>
+              <li><span><kbd>M</kbd></span><span>Browse all rooms &amp; share links</span></li>
+              <li><span><kbd>P</kbd></span><span>Spawn a live local or remote portal</span></li>
+              <li><span><kbd>?</kbd></span><span>Open this controls guide</span></li>
+              <li><span>Explorers panel</span><span>Click a friend's name to join them</span></li>
+              <li><span>Avatar button</span><span>Change your display name &amp; color</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="perf-settings-box">
+          <h4>Performance &amp; Mobile Profile</h4>
+          <div class="perf-settings-row">
+            <label>
+              Optimization Profile
+              <select id="perf-profile-select">
+                <option value="auto">Auto (Detect Device)</option>
+                <option value="desktop">Desktop (High)</option>
+                <option value="iphone">iPhone / iPad</option>
+                <option value="android">Android</option>
+                <option value="mobile-lite">Mobile Lite (Battery)</option>
+              </select>
+            </label>
+            <label>
+              Touch Controls
+              <select id="touch-controls-select">
+                <option value="auto">Auto (Touch Devices)</option>
+                <option value="on">Always On</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+          </div>
+          <p class="perf-settings-summary" id="perf-profile-summary"></p>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn" id="btn-replay-tutorial">Start Interactive Tutorial</button>
+          <button type="button" class="btn btn-primary" data-close-modal>Resume Exploring</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/app/main.ts"></script>
+  </body>
+</html>

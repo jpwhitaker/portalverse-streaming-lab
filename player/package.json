@@ -1,0 +1,38 @@
+{
+  "name": "portalverse-stream-player",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "description": "Open-source, community-built Three.js WebGPU + TSL portal metaverse, made for many authors and their agents",
+  "scripts": {
+    "build:runtime": "vite build --config vite.runtime.config.ts",
+    "build": "pnpm build:runtime && tsc --noEmit && vite build",
+    "dev": "pnpm build && pnpm start",
+    "dev:server": "PORT=3010 tsx packages/server/src/index.ts",
+    "start": "PORT=5180 tsx packages/server/src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ericrius1/weft": "git+https://github.com/ericrius1/weft.git#42e91b586c2a2c1ae19e4c40560641606f7e8859",
+    "three": "0.187.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.1",
+    "@webgpu/types": "^0.1.74",
+    "concurrently": "^9.1.2",
+    "leva": "^0.10.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}
