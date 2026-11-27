@@ -1,4 +1,5 @@
 import { streamLoaders } from './streaming';
+import { isLocalHostname } from './roomSources';
 /// <reference types="vite/client" />
 import { livePortalSlots } from '@portalverse/core/portal/roomLayout';
 import { sessionCatalog } from '@portalverse/core/portal/sessionCatalog';
@@ -95,7 +96,8 @@ function resolveMultiplayerUrl(): string | null {
       // Ignore malformed override
     }
   }
-  if (import.meta.env.PROD && window.location.hostname.endsWith('.vercel.app')) return null;
+  // Hosted copies are solo until their owner explicitly configures a server.
+  if (!isLocalHostname(window.location.hostname)) return null;
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}/ws`;
 }

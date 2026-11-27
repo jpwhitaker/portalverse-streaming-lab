@@ -1,0 +1,16 @@
+{
+  "name": "portalverse-streaming-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "node scripts/components.mjs install",
+    "build": "node scripts/components.mjs build",
+    "test": "node scripts/components.mjs test",
+    "dev": "node scripts/components.mjs start",
+    "check:portable": "node scripts/check-portability.mjs",
+    "check:history": "node scripts/check-portability.mjs --history"
+  }
+}

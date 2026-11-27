@@ -1,0 +1,8 @@
+node_modules/
+.git/
+.vercel/
+.env*
+*.pem
+*.key
+*.p12
+*.pfx

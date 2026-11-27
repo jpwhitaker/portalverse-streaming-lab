@@ -5,3 +5,9 @@ dist/
 *.log
 .env*
 .vercel
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx

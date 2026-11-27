@@ -1,97 +1,51 @@
-# Portalverse streaming lab
+# Streaming lab player
 
-Three independent Git repositories live side by side: `player`, `visage`, and `abyss`.
-The original `the original Portalverse checkout` checkout is unchanged.
+This directory is the public player project in the shared monorepo. It owns the UI, renderer, camera, avatar, physics, and fixed portal loop:
 
-Public HTTPS player: https://player.example/
+**Streaming Lab → Avenue of Visages → Abyss Stepping Stones → Streaming Lab**, reversible at either portal.
 
-Loop: **Streaming Lab → Avenue of Visages → Abyss Stepping Stones → Streaming Lab**, reversible at either portal.
+## Architecture
 
-## What this proves
+The player contains no Visages/Abyss room implementation or models. It fetches their configured `room.json` manifests, checks room IDs, SDK/Three.js versions, portal coordinates and declared byte budgets, and imports each hashed module from its host. An import map provides one shared Three.js/WebGPU/TSL/SDK runtime. Rooms load their models from their own host.
 
-The player contains no Visages/Abyss room source or models. It fetches each creator's `room.json`, checks the room ID, SDK/Three.js versions, portal coordinates and declared byte budgets, then imports the hashed ES module from that creator's host. The room loads its GLBs from the same host. Browser import maps resolve all shared Three.js/TSL/SDK imports to the player's runtime: one engine, camera, UI, identity and portal loop.
+This is **trusted remote code**, not a sandbox. Metadata checks and fixed-portal SDK guards do not restrict arbitrary JavaScript authority. Hashes are verified by the deployment check script, not for every download in the browser loader. A timeout cannot interrupt main-thread room code. See [sandbox research](../docs/SAFETY-AND-SANDBOXING.md).
 
-This preserves the real room shaders, assets and behavior. It is **trusted remote code**, not a data-only format or sandbox. A JavaScript interface cannot prevent arbitrary fetches, synchronous stalls or excessive GPU work. The manifest inventories our build outputs; it does not police every possible runtime network request. Hashes are verified by the deployment check script; the browser loader currently validates their format/inventory, not every downloaded byte.
+## Local use
 
-The fixed route-gate override is rejected by the loader's context wrapper, and routing uses the host catalog. This prevents accidental SDK-level gate movement; trusted code still has access to the page and scene.
-
-## Run locally
-
-Use Node 22+ and the pinned `pnpm@12.23.0` (Corepack can provide it). In three terminals:
+From this directory:
 
 ```sh
-cd visage
 pnpm install --frozen-lockfile
 pnpm build
+pnpm test
 pnpm start
 ```
 
-```sh
-cd abyss
-pnpm install --frozen-lockfile
-pnpm build
-pnpm start
-```
+The Node server runs on http://localhost:5180/ with `/ws` and `/api/health`. Run the two room projects on ports 5181 and 5182, or use the root runner to start all three. Build before starting; the start command serves compiled output. Two local tabs can test multiplayer. HTTPS is needed for WebGPU on a networked iPad.
 
-```sh
-cd player
-pnpm install --frozen-lockfile
-pnpm build
-pnpm start
-```
+## Hosting
 
-Open http://localhost:5180/. Room hosts listen on 5181 and 5182; the player's Node server owns `/ws` and `/api/health` on 5180. Open two local tabs to test co-op. This does not use the original game's server or Railway instance.
+Set Vercel Root Directory to `player`, build command `pnpm run build`, install command `pnpm install --frozen-lockfile`, and output `dist`. Set `VITE_VISAGE_MANIFEST` and `VITE_ABYSS_MANIFEST` to your public HTTPS manifests. Public hosts have no fallback to an author's deployment; missing settings leave the lobby available with configuration status.
 
-HTTP LAN URLs can fall back to WebGL. Use the public HTTPS player on iPad to enable WebGPU. There is no local certificate setup in this experiment.
+Hosted players are solo unless `VITE_WS_URL` is provided; an explicit `?ws=` override is also supported. Local/private LAN players use their own same-origin Node server. Optional music has no external asset inventory by default. See [the full deployment guide](../docs/DEPLOYMENT.md) for account linking, configuration, and audio.
 
-## Hosted setup
+Production aliases can change while an existing session retains imported modules. Immutable public release retention, version pinning, and rollback across all three deployments are not implemented. Keep compatible releases available before using this approach for production multiplayer.
 
-- Player: https://player.example/
-- Visages manifest: https://visage.example/room.json
-- Abyss manifest: https://abyss.example/room.json
+## Verification
 
-Each repo is a separate Vercel project with its own build and deployment. Room assets allow public cross-origin reads and performance timing; hashed files get immutable caching, while the discovery manifest is revalidated. Under HTTPS the player defaults to these two hosts. Local HTTP defaults to ports 5181/5182 on the player's hostname.
+`pnpm build` builds the shared runtime, typechecks, and produces the Vite application. `pnpm test` checks room admission, source configuration, loop integration, and the multiplayer server over real sockets.
 
-Override sources at player build time with `VITE_VISAGE_MANIFEST` and `VITE_ABYSS_MANIFEST`. Do not accept arbitrary room code URLs from user-entered query parameters.
-
-The Vercel player intentionally runs **solo** unless `VITE_WS_URL` is configured (a `?ws=wss://…` override is also supported). It does not connect to Eric's production multiplayer server. The existing in-memory Node room manager is the dedicated multiplayer option. Deploy it on a persistent Node host for hosted co-op; distributing the same process across independent function instances would require shared state/pub-sub and reconnection handling, which are outside this delivery test.
-
-To publish changed artwork, build/test and run `vercel deploy --prod --yes` inside that room repo; then refresh the player. The player itself does not need rebuilding for a compatible room update. Existing browser sessions keep their already imported module.
-
-**Version retention limitation:** the production aliases point to the latest deployments. Vercel's immutable deployment URLs currently require account authentication, so they are not suitable public module URLs without a project-specific access change. This MVP logs content versions but does not pin an entire multiplayer session to immutable public releases, retain all previous files at the production alias, or provide cross-version rollback. Do not deploy updates during a comparison session; solve release retention/version pinning before production use.
-
-## Validation
-
-In each repo: `pnpm build && pnpm test`.
-
-In `player`:
+With all local servers running:
 
 ```sh
 node scripts/check-streams.mjs
 node --experimental-vm-modules scripts/check-module-graph.mjs
 ```
 
-Against Vercel:
+Both scripts accept explicit deployment URLs; see the deployment guide. The module-graph check loads real ESM and models, ensures one Three.js core, and runs CPU mount/update/dispose. It does not render pixels or benchmark GPU performance.
 
-```sh
-node scripts/check-streams.mjs https://visage.example/room.json https://abyss.example/room.json
-node --experimental-vm-modules scripts/check-module-graph.mjs https://player.example/ https://visage.example/room.json https://abyss.example/room.json
-```
-
-The first check downloads every declared file and checks sizes, SHA-256 hashes, public CORS, and JS MIME types. The second loads the actual deployed ESM graph through the player's import map, asserts one Three.js core, loads the real models, and runs CPU mount/update/dispose against a shared Scene. It **does not compile shaders or render pixels**. Its timing is not a GPU/browser benchmark.
-
-Unit tests cover incompatible packages, undeclared/escaping paths, byte limits, portal locking, context getter preservation, concurrent request sharing, and retry after HTTP 503. The copied server suite checks multiplayer over real sockets. Room suites cover the original room logic. `tests/streamLoop.test.ts` checks both portal directions.
-
-## Manual acceptance pass
-
-1. Open the HTTPS player on desktop and iPad; enter the lobby and walk the entire loop in both directions. UI and player identity should persist without a page navigation.
-2. Expand **Streaming lab · room hosts** to see origin, version, package bytes and loading phase. Compare first entry and a return visit.
-3. Locally, stop one room server before opening a fresh player tab. The lobby should remain playable; the failed host should be reported. Restart it and retry travel after the preview loader's five-second backoff.
-4. Use browser network throttling to check whether background loading interrupts the current room. Record frame-time percentiles and shader-compile stalls, not just average FPS.
-5. Verify the music remains opt-in and the UI's mobile controls work.
-
-Not yet verified: a real browser/WebGPU walkthrough, iPad frame pacing, GPU memory, resource cleanup under real rendering, or hosted co-op. The three-room loop keeps both neighboring rooms resident, so it is not an eviction stress test. Progressive spatial streaming, GPU performance enforcement, untrusted-code isolation, and full release pinning remain future work.
+Manual checks: walk the loop both ways on desktop and iPad; check host/version status; simulate an unavailable room host; check loading frame times and cleanup after repeated visits; confirm music is opt-in. The three-room loop retains both neighbors and is not an eviction stress test. The original demo received a successful user-reported iPad walkthrough, but the new portable configuration must still be checked on its own deployment.
 
 ## Source
 
-Forked from Portalverse commit `bf184628bacdf6cde147be7d909771e3df7c4abd` for JP's experiment. Room asset credits remain in each room repo's `src/CREDITS.md`. No changes were made to the original Portalverse checkout or deployment.
+Derived from Portalverse commit `bf184628bacdf6cde147be7d909771e3df7c4abd`. Room credits live in each room project's `src/CREDITS.md`. This lab is separate from the original game's repository and production hosting.

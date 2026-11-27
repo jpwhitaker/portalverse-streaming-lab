@@ -1,6 +1,6 @@
 # Credits & Asset Provenance
 
-- **`assets/female_human_head_game.glb`**: Uncompressed glTF binary (1,019,424 bytes; SHA-256 `8e54537ad6b380b72861edc07cfefa3ab0866ae16a1724dd2900aca4fc7ad04a`), supplied directly by JP Whitaker from `a locally supplied head model`.
+- **`assets/female_human_head_game.glb`**: Uncompressed glTF binary (1,019,424 bytes; SHA-256 `8e54537ad6b380b72861edc07cfefa3ab0866ae16a1724dd2900aca4fc7ad04a`), supplied directly by JP Whitaker.
   - Embedded metadata identifies the exporter as Khronos glTF Blender I/O v5.0.21 and the mesh node as `uploads_files_2958480_female+head`.
   - No creator name, source URL, or license was embedded in or supplied alongside the file; original authorship and third-party redistribution rights remain unverified.
   - At load time (`headGeometry.ts`), the single primitive is split by welded connected components into weathered stone skin (with buried shoulder geometry trimmed below ground) and separate glossy obsidian eyeballs.

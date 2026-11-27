@@ -1,0 +1,5 @@
+# Deploy individual components with their own Vercel Root Directory, never this parent directory.
+**/node_modules
+**/.git
+**/.env*
+**/.vercel
