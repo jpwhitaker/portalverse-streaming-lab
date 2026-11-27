@@ -35,6 +35,7 @@ The room IDs and artist credits remain for attribution and SDK compatibility. Pu
 
 Everyone uses one normal clone and one PR workflow—no submodules. See [Contributing](docs/CONTRIBUTING.md). Each component keeps its own lockfile and build; the root scripts coordinate them without a shared dependency workspace.
 
+- [Infrastructure brainstorm](docs/BRAINSTORM.md)
 - [Safety and sandboxing research](docs/SAFETY-AND-SANDBOXING.md)
 - [Player architecture and verification](player/README.md)
 - [Deployment and sharing](docs/DEPLOYMENT.md)

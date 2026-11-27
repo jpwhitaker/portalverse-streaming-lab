@@ -1,5 +1,10 @@
 # Changelog
 
+## Shared research context — 2026-11-27
+
+- Added `docs/BRAINSTORM.md` and linked it from the README alongside the sandboxing research.
+- Design & engineering decisions: give new collaborators the original infrastructure goals, the difference between package delivery and isolation, the current prototype's evidence, and the open questions before they start implementation. Kept proposed features distinct from working behavior.
+
 ## Portable team monorepo — 2026-11-27
 
 - Changed the three local repositories into one monorepo with ordinary `player/`, `visage/`, and `abyss/` directories; preserved sanitized component snapshots as separate import commits.
